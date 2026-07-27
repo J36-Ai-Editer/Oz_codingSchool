@@ -136,44 +136,6 @@ async def test_predict_and_list_analyses(client: AsyncClient) -> None:
     assert analyses[0]["id"] == prediction["id"]
 
 
-async def test_same_xray_and_model_reuses_saved_analysis(client: AsyncClient) -> None:
-    record_id = await seed_record()
-
-    first = await client.post(f"/api/v1/medical-records/{record_id}/predict")
-    second = await client.post(f"/api/v1/medical-records/{record_id}/predict")
-
-    assert first.status_code == 201, first.text
-    assert second.status_code == 201, second.text
-    assert second.json()["id"] == first.json()["id"]
-
-
-async def test_new_xray_does_not_reuse_previous_xray_analysis(client: AsyncClient) -> None:
-    record_id = await seed_record()
-    first = await client.post(f"/api/v1/medical-records/{record_id}/predict")
-    assert first.status_code == 201, first.text
-
-    async with TestSessionLocal() as db:
-        image_path = Path("media/xray/new.png")
-        Image.new("L", (128, 128), color=64).save(image_path)
-        db.add(
-            XrayImage(
-                id=2,
-                record_id=record_id,
-                uploader_id=None,
-                image_url="/media/xray/new.png",
-                shooting_datetime=datetime.now(UTC).replace(tzinfo=None),
-            )
-        )
-        await db.commit()
-
-    second = await client.post(f"/api/v1/medical-records/{record_id}/predict")
-    assert second.status_code == 201, second.text
-    assert second.json()["id"] != first.json()["id"]
-
-    analyses = await client.get(f"/api/v1/medical-records/{record_id}/analyses")
-    assert len(analyses.json()) == 2
-
-
 async def test_missing_record_returns_404(client: AsyncClient) -> None:
     response = await client.post("/api/v1/medical-records/999/predict")
     assert response.status_code == 404

@@ -34,15 +34,13 @@ services:
       # Windows/WSL 호스트의 바인드 마운트는 inotify 이벤트가 전달되지 않으므로
       # 폴링 방식으로 파일 변경을 감지해야 --reload 가 실제로 동작한다.
       WATCHFILES_FORCE_POLLING: "true"
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      AI_PREDICTION_FALLBACK_TO_LOCAL: "0"
     ports:
       - "8000:8000"
     volumes:
-      # 애플리케이션 소스만 마운트한다. /app/.venv는 이미지 것을 사용해
-      # 재빌드 후 새 의존성이 기존 익명 볼륨에 가려지는 문제를 방지한다.
-      - ./app:/app/app
-      - ./static:/app/static
+      # 로컬 소스 전체를 컨테이너의 /app 에 마운트 → 코드 수정이 --reload 로 즉시 반영된다.
+      - .:/app
+      # 이미지 안에서 uv 로 만든 가상환경은 호스트 .venv 에 가려지면 안 되므로 보존한다.
+      - /app/.venv
       # 업로드된 X-ray 이미지 영속화 (추론 시 이 경로에서 파일을 읽는다)
       - media_volume:/app/media
     healthcheck:
@@ -53,8 +51,6 @@ services:
       start_period: 40s
     depends_on:
       mysql:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     restart: unless-stopped
 
@@ -89,41 +85,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  ai-worker:
-    build:
-      context: .
-      dockerfile: worker/Dockerfile
-    environment:
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      AI_PREDICTION_QUEUE: ${AI_PREDICTION_QUEUE:-ai:prediction:tasks}
-      AI_PREDICTION_RESULT_CHANNEL_PREFIX: ${AI_PREDICTION_RESULT_CHANNEL_PREFIX:-ai:prediction:result}
-      MEDIA_ROOT: /app/media
-    volumes:
-      - media_volume:/app/media
-    depends_on:
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-
-
-  redis:
-    image: redis:7-alpine
-    container_name: ai_health_redis
-    ports:
-      - "127.0.0.1:6379:6379"
-    volumes:
-      - redis_volume:/data
-    command: ["redis-server", "--appendonly", "yes"]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-
-
 
 volumes:
   mysql_volume:
   media_volume:
-  redis_volume:
