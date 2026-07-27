@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     REFRESH_COOKIE_SECURE: bool = False
 
+    REDIS_URL: str = "redis://localhost:6379/0"
+    AI_PREDICTION_QUEUE: str = "ai:prediction:tasks"
+    AI_PREDICTION_RESULT_CHANNEL_PREFIX: str = "ai:prediction:result"
+    AI_PREDICTION_TIMEOUT_SECONDS: int = 30
+    AI_PREDICTION_FALLBACK_TO_LOCAL: bool = True
+
     model_config = {
         "env_file": ".env",
         "extra": "ignore"
