@@ -34,6 +34,8 @@ services:
       # Windows/WSL 호스트의 바인드 마운트는 inotify 이벤트가 전달되지 않으므로
       # 폴링 방식으로 파일 변경을 감지해야 --reload 가 실제로 동작한다.
       WATCHFILES_FORCE_POLLING: "true"
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      AI_PREDICTION_FALLBACK_TO_LOCAL: "0"
     ports:
       - "8000:8000"
     volumes:
@@ -51,6 +53,8 @@ services:
       start_period: 40s
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     restart: unless-stopped
 
@@ -84,6 +88,24 @@ services:
       mysql:
         condition: service_healthy
     restart: unless-stopped
+
+  ai-worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    container_name: ai_health_ai_worker
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      AI_PREDICTION_QUEUE: ${AI_PREDICTION_QUEUE:-ai:prediction:tasks}
+      AI_PREDICTION_RESULT_CHANNEL_PREFIX: ${AI_PREDICTION_RESULT_CHANNEL_PREFIX:-ai:prediction:result}
+      MEDIA_ROOT: /app/media
+    volumes:
+      - media_volume:/app/media
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
 
   redis:
     image: redis:7-alpine
