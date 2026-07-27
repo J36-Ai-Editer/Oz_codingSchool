@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import socket
 import time
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,9 @@ RESULT_CHANNEL_PREFIX = os.getenv(
     "ai:prediction:result",
 )
 FAILED_QUEUE_NAME = os.getenv("AI_PREDICTION_FAILED_QUEUE", "ai:prediction:failed")
+PROCESSING_QUEUE_NAME = (
+    f"{TASK_QUEUE_NAME}:processing:{os.getenv('AI_WORKER_ID', socket.gethostname())}"
+)
 MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", "/app/media")).resolve()
 POLL_TIMEOUT_SECONDS = int(os.getenv("AI_WORKER_POLL_TIMEOUT_SECONDS", "5"))
 
@@ -57,14 +61,29 @@ def publish_result(redis_client: Redis, task_id: str, payload: dict[str, Any]) -
     redis_client.publish(channel, json.dumps(payload, ensure_ascii=False))
 
 
-def process_task(redis_client: Redis, raw_task: str) -> None:
-    task = json.loads(raw_task)
-    task_id = str(task["task_id"])
-    record_id = int(task["record_id"])
-    image_path = resolve_image_path(str(task["image_path"]))
+def _save_failed_task(redis_client: Redis, raw_task: str, detail: str) -> None:
+    redis_client.rpush(
+        FAILED_QUEUE_NAME,
+        json.dumps(
+            {
+                "raw_task": raw_task,
+                "detail": detail,
+                "failed_at": int(time.time()),
+            },
+            ensure_ascii=False,
+        ),
+    )
 
-    logger.info("prediction started task_id=%s record_id=%s", task_id, record_id)
+
+def process_task(redis_client: Redis, raw_task: str) -> None:
+    task_id: str | None = None
+    record_id: int | None = None
     try:
+        task = json.loads(raw_task)
+        task_id = str(task["task_id"])
+        record_id = int(task["record_id"])
+        image_path = resolve_image_path(str(task["image_path"]))
+        logger.info("prediction started task_id=%s record_id=%s", task_id, record_id)
         prediction = predict_pneumonia(image_path)
         publish_result(
             redis_client,
@@ -83,50 +102,68 @@ def process_task(redis_client: Redis, raw_task: str) -> None:
         )
         logger.info("prediction completed task_id=%s record_id=%s", task_id, record_id)
     except InvalidImageError as exc:
-        publish_result(
-            redis_client,
-            task_id,
-            {
-                "task_id": task_id,
-                "record_id": record_id,
-                "status": "failed",
-                "error_type": "invalid_image",
-                "detail": str(exc),
-            },
-        )
+        if task_id is not None:
+            publish_result(
+                redis_client,
+                task_id,
+                {
+                    "task_id": task_id,
+                    "record_id": record_id,
+                    "status": "failed",
+                    "error_type": "invalid_image",
+                    "detail": str(exc),
+                },
+            )
+        _save_failed_task(redis_client, raw_task, str(exc))
     except Exception as exc:  # noqa: BLE001 - worker는 장애를 결과 채널로 알려야 한다.
         logger.exception("prediction failed task_id=%s record_id=%s", task_id, record_id)
-        failed_payload = {
-            "task_id": task_id,
-            "record_id": record_id,
-            "raw_task": raw_task,
-            "detail": str(exc),
-            "failed_at": int(time.time()),
-        }
-        redis_client.rpush(FAILED_QUEUE_NAME, json.dumps(failed_payload, ensure_ascii=False))
-        publish_result(
-            redis_client,
-            task_id,
-            {
-                "task_id": task_id,
-                "record_id": record_id,
-                "status": "failed",
-                "error_type": "prediction_failed",
-                "detail": "AI 예측 처리 중 오류가 발생했습니다.",
-            },
-        )
+        _save_failed_task(redis_client, raw_task, str(exc))
+        if task_id is not None:
+            publish_result(
+                redis_client,
+                task_id,
+                {
+                    "task_id": task_id,
+                    "record_id": record_id,
+                    "status": "failed",
+                    "error_type": "prediction_failed",
+                    "detail": "AI 예측 처리 중 오류가 발생했습니다.",
+                },
+            )
+
+
+def recover_incomplete_tasks(redis_client: Redis) -> int:
+    """이 Worker가 비정상 종료 전에 가져간 작업을 원래 큐로 되돌린다."""
+
+    recovered = 0
+    while redis_client.lmove(PROCESSING_QUEUE_NAME, TASK_QUEUE_NAME, "RIGHT", "LEFT"):
+        recovered += 1
+    return recovered
 
 
 def run() -> None:
     redis_client = get_redis_client()
-    logger.info("worker started queue=%s media_root=%s", TASK_QUEUE_NAME, MEDIA_ROOT)
+    recovered = recover_incomplete_tasks(redis_client)
+    logger.info(
+        "worker started queue=%s processing_queue=%s recovered=%s media_root=%s",
+        TASK_QUEUE_NAME,
+        PROCESSING_QUEUE_NAME,
+        recovered,
+        MEDIA_ROOT,
+    )
     while True:
         try:
-            item = redis_client.blpop(TASK_QUEUE_NAME, timeout=POLL_TIMEOUT_SECONDS)
-            if item is None:
+            raw_task = redis_client.blmove(
+                TASK_QUEUE_NAME,
+                PROCESSING_QUEUE_NAME,
+                timeout=POLL_TIMEOUT_SECONDS,
+                src="LEFT",
+                dest="RIGHT",
+            )
+            if raw_task is None:
                 continue
-            _, raw_task = item
             process_task(redis_client, raw_task)
+            redis_client.lrem(PROCESSING_QUEUE_NAME, 1, raw_task)
         except RedisTimeoutError:
             continue
         except RedisError:

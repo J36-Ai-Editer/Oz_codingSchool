@@ -18,15 +18,15 @@ async def get_record_with_xrays(
     return await db.scalar(statement)
 
 
-async def get_latest_by_record_and_model(
+async def get_by_xray_image_and_model(
     db: AsyncSession,
-    record_id: int,
+    xray_image_id: int,
     ai_model: str,
 ) -> AIAnalysisResult | None:
     return await db.scalar(
         select(AIAnalysisResult)
         .where(
-            AIAnalysisResult.record_id == record_id,
+            AIAnalysisResult.xray_image_id == xray_image_id,
             AIAnalysisResult.ai_model == ai_model,
         )
         .order_by(AIAnalysisResult.created_at.desc(), AIAnalysisResult.id.desc())

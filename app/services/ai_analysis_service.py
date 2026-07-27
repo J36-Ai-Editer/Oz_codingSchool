@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException, status
 from redis.exceptions import RedisError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -168,9 +169,9 @@ async def predict_record(
         )
 
     latest_xray = max(record.xray_images, key=lambda image: image.id)
-    cached = await ai_analysis_repository.get_latest_by_record_and_model(
+    cached = await ai_analysis_repository.get_by_xray_image_and_model(
         db,
-        record.id,
+        latest_xray.id,
         AI_MODEL_NAME,
     )
     if cached is not None:
@@ -181,14 +182,27 @@ async def predict_record(
 
     analysis = AIAnalysisResult(
         record_id=record.id,
+        xray_image_id=latest_xray.id,
         is_pneumonia=bool(prediction["is_pneumonia"]),
         confidence=Decimal(f"{float(prediction['confidence']) * 100:.2f}"),
         heatmap_url=str(prediction.get("heatmap_url") or ""),
         ai_model=str(prediction.get("ai_model") or AI_MODEL_NAME),
     )
-    created = await ai_analysis_repository.create(db, analysis)
-    await db.commit()
-    return created
+    try:
+        created = await ai_analysis_repository.create(db, analysis)
+        await db.commit()
+        return created
+    except IntegrityError:
+        # 동시에 동일 이미지·모델 요청이 처리된 경우, 먼저 저장된 결과를 재사용한다.
+        await db.rollback()
+        cached = await ai_analysis_repository.get_by_xray_image_and_model(
+            db,
+            latest_xray.id,
+            AI_MODEL_NAME,
+        )
+        if cached is not None:
+            return cached
+        raise
 
 
 async def list_record_analyses(
