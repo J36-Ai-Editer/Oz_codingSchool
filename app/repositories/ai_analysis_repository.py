@@ -18,22 +18,6 @@ async def get_record_with_xrays(
     return await db.scalar(statement)
 
 
-async def get_by_xray_image_and_model(
-    db: AsyncSession,
-    xray_image_id: int,
-    ai_model: str,
-) -> AIAnalysisResult | None:
-    return await db.scalar(
-        select(AIAnalysisResult)
-        .where(
-            AIAnalysisResult.xray_image_id == xray_image_id,
-            AIAnalysisResult.ai_model == ai_model,
-        )
-        .order_by(AIAnalysisResult.created_at.desc(), AIAnalysisResult.id.desc())
-        .limit(1)
-    )
-
-
 async def create(
     db: AsyncSession,
     analysis: AIAnalysisResult,

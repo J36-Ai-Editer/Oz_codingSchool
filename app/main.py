@@ -1,5 +1,4 @@
 import os
-from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -13,16 +12,9 @@ from app.apis import (
     patients_router,
     users_router,
 )
-from app.core.redis_client import close_redis_client
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    yield
-    await close_redis_client()
-
-
-app = FastAPI(lifespan=lifespan)
+app = FastAPI()
 
 app.include_router(users_router)
 app.include_router(admin_users_router)
