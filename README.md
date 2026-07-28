@@ -17,27 +17,31 @@ docker compose ps          # fastapi, mysql 이 healthy 면 정상
 - 시드 관리자 계정: `admin@example.com` / `Passw0rd!!`
 - 중지: `docker compose down` (데이터까지 초기화하려면 `docker compose down -v`)
 
-| 문서 | 내용 |
-|---|---|
-| [Docker 환경 설정 가이드](./docs/docker_환경설정_가이드.md) | Windows / macOS 별 설치·설정·초기화·트러블슈팅 |
+
+| 문서                                                    | 내용                                |
+| ----------------------------------------------------- | --------------------------------- |
+| [Docker 환경 설정 가이드](./docs/docker_환경설정_가이드.md)         | Windows / macOS 별 설치·설정·초기화·트러블슈팅 |
 | [8일차 Docker Compose 문서](./docs/8일차_docker_compose.md) | 서비스 구성, `/app` 마운트, 자동 리로드, 실행 화면 |
+
 
 ## User API
 
 4일차 과제의 User API는 SQLAlchemy 비동기 세션, Pydantic 검증, Argon2 비밀번호 해싱, JWT 인증을 사용합니다.
 
-| Method | Endpoint | 기능 |
-| --- | --- | --- |
-| `POST` | `/api/v1/users/signup` | 회원가입 |
-| `POST` | `/api/v1/users/login` | 로그인 |
-| `POST` | `/api/v1/users/refresh` | Access Token 재발급 |
-| `POST` | `/api/v1/users/logout` | 로그아웃 |
-| `GET` | `/api/v1/users/me` | 내 정보 조회 |
-| `PATCH` | `/api/v1/users/me` | 내 정보 수정 |
-| `PATCH` | `/api/v1/users/me/password` | 비밀번호 변경 |
-| `DELETE` | `/api/v1/users/me` | 회원 탈퇴 |
-| `GET` | `/api/v1/admin/users` | 관리자 사용자 목록 조회 |
-| `PATCH` | `/api/v1/admin/users/role` | 관리자 사용자 권한 수정 |
+
+| Method   | Endpoint                    | 기능               |
+| -------- | --------------------------- | ---------------- |
+| `POST`   | `/api/v1/users/signup`      | 회원가입             |
+| `POST`   | `/api/v1/users/login`       | 로그인              |
+| `POST`   | `/api/v1/users/refresh`     | Access Token 재발급 |
+| `POST`   | `/api/v1/users/logout`      | 로그아웃             |
+| `GET`    | `/api/v1/users/me`          | 내 정보 조회          |
+| `PATCH`  | `/api/v1/users/me`          | 내 정보 수정          |
+| `PATCH`  | `/api/v1/users/me/password` | 비밀번호 변경          |
+| `DELETE` | `/api/v1/users/me`          | 회원 탈퇴            |
+| `GET`    | `/api/v1/admin/users`       | 관리자 사용자 목록 조회    |
+| `PATCH`  | `/api/v1/admin/users/role`  | 관리자 사용자 권한 수정    |
+
 
 ### 환경 설정
 
@@ -65,19 +69,25 @@ uv run pytest -q
 이 프로젝트는 데이터베이스 마이그레이션을 위해 Alembic을 사용합니다.
 
 ### 1. 마이그레이션 파일 생성 (자동 생성)
+
 모델(`app/models/`)이 변경된 경우 다음 명령어를 실행하여 마이그레이션 파일을 생성합니다.
+
 ```bash
 uv run alembic revision --autogenerate -m "변경 내용 설명"
 ```
 
 ### 2. 데이터베이스에 반영
+
 생성된 마이그레이션을 데이터베이스에 적용하려면 다음 명령어를 실행합니다.
+
 ```bash
 uv run alembic upgrade head
 ```
 
 ### 3. 이전 상태로 되돌리기 (Rollback)
+
 마지막 마이그레이션을 취소하려면 다음 명령어를 실행합니다.
+
 ```bash
 uv run alembic downgrade -1
 ```
@@ -91,27 +101,32 @@ uv run alembic downgrade -1
 요구사항 정의, 협업, 아키텍처, 컨테이너 인프라, 배포와 QA까지 실제 서비스 개발의 전체
 흐름을 단계별로 경험하는 것을 목표로 했습니다.
 
-| 단계 | 핵심 활동 | 주요 산출물 |
-|---|---|---|
-| 1 | Team Rule 정의 | 협업 및 Git/GitHub 규칙 |
-| 2 | 사용자 요구사항 정의 | 사용자 역할, 핵심 기능, 예외 조건 |
-| 3 | API 명세서 작성 | 사용자·환자·AI 예측 API 명세 |
-| 4 | Git & GitHub 전략 구성 | 브랜치·커밋·PR 규칙 |
-| 5 | 프로젝트 세팅 | FastAPI, SQLAlchemy, Alembic, MySQL |
-| 6 | API 및 AI 워커 구현 | 계층형 API 코드, 폐렴 예측 워커 |
-| 7 | 아키텍처 설계 | FastAPI, Redis, AI Worker 분리 |
-| 8 | Docker 인프라 구성 | Dockerfile, `.dockerignore`, Compose |
-| 9 | AWS 배포 | 이미지 기반 EC2 배포, Nginx 프록시 |
-| 10 | QA | 기능·권한·인프라·회귀 테스트 |
+
+| 단계  | 핵심 활동                  | 주요 산출물                               |
+| --- | ---------------------- | ------------------------------------ |
+| 1   | Team Rule 정의           | 협업 및 Git/GitHub 규칙                   |
+| 2   | 사용자 요구사항 정의            | 사용자 역할, 핵심 기능, 예외 조건                 |
+| 3   | API 명세서 작성             | 사용자·환자·AI 예측 API 명세                  |
+| 4   | Git &amp; GitHub 전략 구성 | 브랜치·커밋·PR 규칙                         |
+| 5   | 프로젝트 세팅                | FastAPI, SQLAlchemy, Alembic, MySQL  |
+| 6   | API 및 AI 워커 구현         | 계층형 API 코드, 폐렴 예측 워커                 |
+| 7   | 아키텍처 설계                | FastAPI, Redis, AI Worker 분리         |
+| 8   | Docker 인프라 구성          | Dockerfile, `.dockerignore`, Compose |
+| 9   | AWS 배포                 | 이미지 기반 EC2 배포, Nginx 프록시             |
+| 10  | QA                     | 기능·권한·인프라·회귀 테스트                     |
+
 
 ### 1. Team Rule 정의
 
 프로젝트 시작 전에 [`docs/1일차_team_rules.md`](./docs/1일차_team_rules.md)에 협업
 규칙을 정리했습니다.
 
-- 매일 오후 8시부터 10시까지를 코어 타임으로 정했습니다.
+- 매일 오후 3시 20분부터 4시까지를 코어 타임으로 정했습니다.
+- 휴가·결석·조퇴·외출 등의 이슈는 팀 내에 미리 공유하기로 했습니다.
 - `완료한 일`, `진행 중인 일`, `도움이 필요한 일`로 진행 상황을 공유했습니다.
 - 일정 지연이나 기술적 문제는 발견 즉시 팀에 공유하도록 했습니다.
+- 팀원 간에는 항상 존중하는 말투와 존댓말·쿠션어를 사용하고, 호칭은 "~님"으로 통일했습니다.
+- 화가 날 때는 말끝마다 "냥!"을 붙이기로 했습니다 — 감정적인 표현을 누그러뜨리기 위한 팀만의 규칙입니다.
 - 피드백은 사람이 아닌 코드와 해결 방법을 중심으로 전달했습니다.
 - 결정 사항에는 담당자와 기한을 함께 기록했습니다.
 
@@ -147,17 +162,27 @@ uv run alembic downgrade -1
 정의했습니다. 구현 중 필드명이나 권한 조건이 바뀌면 명세도 같은 PR에서 갱신하는 방식을
 사용했습니다.
 
-### 4. Git & GitHub Branch 전략 구성
+설계 단계에서 팀원별로 어떤 API를 담당할지 분담안을 함께 정리했고, 그 시점에 결론을 내지
+못한 항목은 "미확정 사항"으로 남겨 구현하면서 순차적으로 확정했습니다. 폐렴 예측 API는
+추론 성능(응답 시간, 처리량)을 별도로 측정해 명세 문서에 검증 결과로 남겼습니다.
 
-`main` 브랜치를 항상 실행 가능한 상태로 보호하고 모든 변경은 별도 브랜치와 Pull
-Request를 통해 반영했습니다.
+### 4. Git &amp; GitHub Branch 전략 구성
+
+Git Flow와 GitHub Flow를 비교한 뒤, 기능 규모가 작고 개발 기간이 짧으며 최종 산출물이
+하나의 FastAPI 애플리케이션이라는 점, 문서 작업과 API 구현을 독립된 Pull Request로 나누기
+쉽다는 점을 이유로 **GitHub Flow**를 채택했습니다. `main` 브랜치를 항상 실행 가능한
+상태로 보호하고 모든 변경은 별도 브랜치와 Pull Request를 통해 반영했습니다.
 
 - 브랜치 이름은 `feature/*`, `fix/*`, `docs/*`, `refactor/*`, `chore/*` 형식을
-  사용했습니다.
+사용했습니다.
 - 커밋에는 `Feat`, `Fix`, `Docs`, `Refactor`, `Chore` 등의 목적을 표시했습니다.
 - 하나의 커밋에는 하나의 논리적 변경만 포함했습니다.
 - PR 본문에 작업 내용, 확인 방법과 관련 이슈를 기록했습니다.
 - 작성자의 자체 검토와 팀원 리뷰 후 `main`에 병합했습니다.
+- 충돌이 발생하면 변경 의도를 가장 잘 아는 작성자가 해결하고 다시 테스트했습니다.
+- 병합 방식은 과정 증빙과 간결한 `main` 이력을 함께 고려해 **Squash and merge**를
+  기본으로 사용했습니다.
+- 병합 후에는 원격과 로컬의 작업 브랜치를 정리했습니다.
 - `.env`, 비밀번호와 API 키 등 민감정보는 커밋하지 않았습니다.
 
 상세 전략은 [Git 브랜치 전략 문서](./docs/2일차_git_branch_전략.md)에 정리했습니다.
@@ -210,7 +235,17 @@ AI 추론은 처리 시간이 길고 웹 요청과 자원 사용 특성이 다�
 FastAPI는 요청 검증과 작업 등록을 담당하고 AI Worker는 Redis에서 작업을 받아 추론을
 수행합니다. MySQL에는 서비스 데이터와 분석 상태를 저장하고 업로드 이미지는 공유 볼륨에
 보존합니다. 웹 API와 AI 추론을 분리해 장애를 격리하고 워커만 독립적으로 확장할 수 있는
-구조를 만들었습니다. 관련 설계는
+구조를 만들었습니다.
+
+설계 단계에서는 Redis Pub/Sub과 Redis Streams를 비교했습니다. Pub/Sub은 구독자가 없거나
+장애 상태면 메시지가 사라질 수 있는 반면(at-most-once), Streams는 메시지를 저장해두고
+Consumer Group으로 나누어 재처리할 수 있어 반드시 처리돼야 하는 AI 분석 작업에 더 적합
+하다고 판단했습니다. 분석 상태는 `PENDING` → `PROCESSING` → `COMPLETED`/`FAILED`로
+DB에 저장해 진행 상황을 추적하고, 같은 이벤트가 재시도로 중복 처리되더라도 결과가 달라지지
+않도록 멱등성을 고려했습니다. 실패한 작업은 최대 3회까지 재시도하고, 잘못된 이미지 형식처럼
+재시도해도 의미가 없는 오류는 즉시 `FAILED`로 종료합니다. API 응답도 무거운 작업을 그대로
+기다리지 않도록 설계해, 진료기록 생성은 `201 Created`로 즉시 응답하고 분석 상태는 별도
+조회 API로 확인하게 했습니다. 관련 설계는
 [비동기 아키텍처 문서](./docs/9일차_동시성문제_해결을위한_아키텍처설계.md)에서 확인할 수
 있습니다.
 
@@ -227,6 +262,13 @@ FastAPI는 요청 검증과 작업 등록을 담당하고 AI Worker는 Redis에�
 
 의존성 파일을 먼저 복사해 Docker 레이어 캐시를 활용하고 비밀값은 이미지에 포함하지
 않았습니다. MySQL과 Redis의 헬스체크가 성공한 뒤 의존 서비스가 시작되도록 구성했습니다.
+`.env` 파일이 없어도 compose 기본값(`${VAR:-기본값}`)과 `env_file: required: false`
+설정으로 그대로 실행되도록 만들었고, 컨테이너가 처음 뜰 때 `.env`가 없으면
+`.env.example`을 복사해 자동 생성합니다. Windows에서는 바인드 마운트의 파일 변경 이벤트가
+컨테이너로 전달되지 않아 `WATCHFILES_FORCE_POLLING`을 켜야 `--reload`가 실제로 동작한다는
+점도 확인했습니다. 별도 디렉터리에 저장소를 새로 clone해 설정 없이
+`docker compose up -d --build`만 실행했을 때도 `.env` 자동 생성부터 마이그레이션, 시드,
+로그인 API 응답까지 정상 동작하는 것을 확인했습니다.
 실행 및 문제 해결 방법은 [Docker 환경 설정 가이드](./docs/docker_환경설정_가이드.md)에
 정리했습니다.
 
@@ -278,3 +320,4 @@ QA는 정상 동작뿐 아니라 권한, 예외 처리와 배포 환경까지 �
 - 이미지 보안 검사, 로그 수집, 모니터링과 장애 알림 구성
 - AI 모델 버전, 입력 데이터와 추론 결과의 추적성 확보
 - 배포 전 QA 체크리스트와 롤백 절차 자동화
+
